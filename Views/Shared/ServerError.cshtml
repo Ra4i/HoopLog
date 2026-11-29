@@ -1,0 +1,22 @@
+@{
+    // Standalone page: the shared layout queries the database, which may be the cause of the error.
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Server error - HoopLog</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="container text-center py-5">
+        <p class="display-1" aria-hidden="true">🛠️</p>
+        <h1 class="display-5">500 – Something went wrong</h1>
+        <p class="lead">An error occurred on our side. Please try again in a moment.</p>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Return home</a>
+    </main>
+</body>
+</html>
