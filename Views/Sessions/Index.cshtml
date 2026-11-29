@@ -1,4 +1,4 @@
-﻿@model IEnumerable<TrainingSession>
+﻿@model SessionListViewModel
 
 @{
     ViewData["Title"] = "Sessions";
@@ -84,7 +84,27 @@
     </div>
 </div>
 
-@if (Model.Any())
+<form asp-action="Index" method="get" class="row g-3 align-items-end mb-3">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-md-4">
+        <label asp-for="Query.Search" class="form-label">Search location or notes</label>
+        <input name="Search" id="Query_Search" value="@Model.Query.Search" maxlength="100" class="form-control" />
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <label asp-for="Query.From" class="form-label">From</label>
+        <input name="From" id="Query_From" type="date" value="@Model.Query.From?.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <label asp-for="Query.To" class="form-label">To</label>
+        <input name="To" id="Query_To" type="date" value="@Model.Query.To?.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-md-2 d-flex gap-2 mb-3">
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+    </div>
+</form>
+
+@if (Model.Sessions.Items.Any())
 {
     <table class="table">
         <thead>
@@ -97,7 +117,7 @@
             </tr>
         </thead>
         <tbody>
-            @foreach (var item in Model)
+            @foreach (var item in Model.Sessions.Items)
             {
                 <tr>
                     <td>
@@ -130,6 +150,12 @@
             }
         </tbody>
     </table>
+
+    <partial name="_Pagination" model="new PaginationViewModel(Model.Sessions.Page, Model.Sessions.TotalPages)" />
+}
+else if (Model.Query.HasFilters)
+{
+    <p class="text-muted text-center py-4">No sessions match your search.</p>
 }
 else
 {

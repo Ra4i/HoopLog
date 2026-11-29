@@ -21,10 +21,16 @@
             _drillService = drillService;
         }
 
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(SessionQueryModel query)
         {
-            var sessions = await _sessionService.GetSessionsAsync(UserId);
-            return View(sessions);
+            // An invalid date range is reported on the form and left out of the search.
+            var applied = ModelState.IsValid ? query : new SessionQueryModel { Page = query.Page };
+
+            return View(new SessionListViewModel
+            {
+                Query = query,
+                Sessions = await _sessionService.GetSessionsAsync(UserId, applied)
+            });
         }
 
 

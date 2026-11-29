@@ -1,10 +1,11 @@
 namespace HoopLog.Services
 {
     using Data.Models;
+    using ViewModels;
 
     public interface ISessionService
     {
-        Task<IEnumerable<TrainingSession>> GetSessionsAsync(string userId);
+        Task<PagedResult<TrainingSession>> GetSessionsAsync(string userId, SessionQueryModel query);
         Task<TrainingSession?> GetByIdAsync(int id, string userId);
         Task CreateAsync(TrainingSession session, string userId);
         Task<bool> UpdateAsync(TrainingSession newSession, string userId);

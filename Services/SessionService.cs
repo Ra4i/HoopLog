@@ -3,9 +3,12 @@
     using Data;
     using Data.Models;
     using Microsoft.EntityFrameworkCore;
+    using ViewModels;
 
     public class SessionService : ISessionService
     {
+        public const int PageSize = 10;
+
         private readonly HoopLogDbContext _db;
 
         public SessionService(HoopLogDbContext db)
@@ -30,13 +33,39 @@
             return true;
         }
 
-        public async Task<IEnumerable<TrainingSession>> GetSessionsAsync(string userId)
+        public async Task<PagedResult<TrainingSession>> GetSessionsAsync(string userId, SessionQueryModel query)
         {
-            return await _db.TrainingSessions
+            var sessions = _db.TrainingSessions
                 .AsNoTracking()
-                .Where(s => s.OwnerId == userId)
+                .Where(s => s.OwnerId == userId);
+
+            var search = query.Search?.Trim();
+            if (!string.IsNullOrEmpty(search))
+            {
+                sessions = sessions.Where(s =>
+                    (s.Location != null && s.Location.Contains(search)) ||
+                    (s.Notes != null && s.Notes.Contains(search)));
+            }
+
+            if (query.From is { } from)
+                sessions = sessions.Where(s => s.Date >= from.Date);
+
+            // Session dates are stored without a time, so this includes the whole end day.
+            if (query.To is { } to)
+                sessions = sessions.Where(s => s.Date <= to.Date);
+
+            var totalCount = await sessions.CountAsync();
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
+            var page = Math.Clamp(query.Page, 1, totalPages);
+
+            var items = await sessions
                 .OrderByDescending(s => s.Date)
+                .ThenByDescending(s => s.Id)
+                .Skip((page - 1) * PageSize)
+                .Take(PageSize)
                 .ToListAsync();
+
+            return new PagedResult<TrainingSession>(items, page, totalPages);
         }
 
         public async Task<TrainingSession?> GetByIdAsync(int id, string userId)
