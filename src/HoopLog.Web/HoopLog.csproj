@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Migrations\" />
+    <ProjectReference Include="..\HoopLog.Data\HoopLog.Data.csproj" />
   </ItemGroup>
 
 </Project>
