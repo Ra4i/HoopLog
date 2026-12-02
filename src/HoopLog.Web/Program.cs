@@ -26,6 +26,7 @@ namespace HoopLog
             builder.Services.AddScoped<IAuthorizationHandler, CoachRequirementHandler>();
 
             builder.Services.AddScoped<IAccountService, AccountService>();
+            builder.Services.AddScoped<IAdminTeamService, AdminTeamService>();
             builder.Services.AddScoped<IAdminUserService, AdminUserService>();
             builder.Services.AddScoped<IDrillService, DrillService>();
             builder.Services.AddScoped<ISessionService, SessionService>();

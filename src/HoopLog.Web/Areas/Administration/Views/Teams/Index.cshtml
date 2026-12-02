@@ -1,0 +1,41 @@
+@model PagedResult<AdminTeamViewModel>
+@{
+    ViewData["Title"] = "Teams";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Administration</h1>
+</div>
+
+<partial name="_AdminNav" />
+
+@if (Model.Items.Any())
+{
+    <table class="table align-middle">
+        <thead>
+            <tr>
+                <th>Team</th>
+                <th>Created (UTC)</th>
+                <th class="text-end">Coaches</th>
+                <th class="text-end">Players</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var team in Model.Items)
+            {
+                <tr>
+                    <td>@team.Name</td>
+                    <td>@team.CreatedAt.ToString("dd-MM-yyyy")</td>
+                    <td class="text-end">@team.CoachCount</td>
+                    <td class="text-end">@team.PlayerCount</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <partial name="_Pagination" model="new PaginationViewModel(Model.Page, Model.TotalPages)" />
+}
+else
+{
+    <p class="text-muted text-center py-4">There are no teams yet.</p>
+}
