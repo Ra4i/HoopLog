@@ -4,6 +4,7 @@ namespace HoopLog.Services.Seeding
     using Microsoft.AspNetCore.Identity;
     using Microsoft.Extensions.Logging;
     using Microsoft.Extensions.Options;
+    using static SeedChecks;
 
     // Creates the site-wide roles and the administrator account when the app starts.
     // It only adds what is missing, so it is safe to run on every start: existing roles
@@ -69,17 +70,6 @@ namespace HoopLog.Services.Seeding
                 {
                     EnsureSucceeded(await _userManager.AddToRoleAsync(admin, role), $"add the administrator to the {role} role");
                 }
-            }
-        }
-
-        // Identity reports problems (for example a password that breaks the password rules) as a failed
-        // result, not as an exception. Startup stops with Identity's reasons; the password is never included.
-        private static void EnsureSucceeded(IdentityResult result, string action)
-        {
-            if (!result.Succeeded)
-            {
-                var reasons = string.Join(" ", result.Errors.Select(e => e.Description));
-                throw new InvalidOperationException($"Seeding could not {action}: {reasons}");
             }
         }
     }

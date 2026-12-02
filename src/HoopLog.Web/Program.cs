@@ -32,6 +32,7 @@ namespace HoopLog
 
             builder.Services.Configure<SeedOptions>(builder.Configuration.GetSection(SeedOptions.SectionName));
             builder.Services.AddScoped<IdentitySeeder>();
+            builder.Services.AddScoped<DemoDataSeeder>();
 
             builder.Services.AddDbContext<HoopLogDbContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -67,12 +68,13 @@ namespace HoopLog
 
             var app = builder.Build();
 
-            // Before the app accepts requests: bring the database schema up to date,
-            // then add the roles and the administrator account if they are missing.
+            // Before the app accepts requests: bring the database schema up to date, add the roles and
+            // the administrator account if they are missing, then add demo data if there are no teams yet.
             using (var scope = app.Services.CreateScope())
             {
                 await scope.ServiceProvider.GetRequiredService<HoopLogDbContext>().Database.MigrateAsync();
                 await scope.ServiceProvider.GetRequiredService<IdentitySeeder>().SeedAsync();
+                await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
             }
 
             // Configure the HTTP request pipeline.
