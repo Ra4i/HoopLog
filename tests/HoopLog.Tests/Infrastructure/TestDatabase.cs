@@ -87,6 +87,43 @@ namespace HoopLog.Tests.Infrastructure
             return drill;
         }
 
+        public async Task<TrainingSession> AddSessionAsync(
+            User owner,
+            DateTime date,
+            string? location = null,
+            string? notes = null)
+        {
+            var session = new TrainingSession
+            {
+                OwnerId = owner.Id,
+                Date = date,
+                DurationMinutes = 60,
+                Location = location,
+                Notes = notes
+            };
+            await SaveAsync(session);
+            return session;
+        }
+
+        public async Task<DrillResult> AddDrillResultAsync(
+            TrainingSession session,
+            Drill drill,
+            int? makes = 5,
+            int? attempts = 10,
+            int? value = null)
+        {
+            var result = new DrillResult
+            {
+                SessionId = session.Id,
+                DrillId = drill.Id,
+                Makes = makes,
+                Attempts = attempts,
+                Value = value
+            };
+            await SaveAsync(result);
+            return result;
+        }
+
         public void Dispose() => _connection.Dispose();
 
         private async Task SaveAsync(object entity)
