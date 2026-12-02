@@ -1,0 +1,64 @@
+@model UserListViewModel
+@{
+    ViewData["Title"] = "Users";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Administration</h1>
+</div>
+
+<partial name="_AdminNav" />
+
+<form asp-action="Index" method="get" class="row g-3 align-items-end mb-3">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-md-6">
+        <label asp-for="Query.Search" class="form-label">Search name or email</label>
+        <input name="Search" id="Query_Search" value="@Model.Query.Search" maxlength="100" class="form-control" />
+    </div>
+    <div class="col-md-4 d-flex gap-2 mb-3">
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+    </div>
+</form>
+
+@if (Model.Users.Items.Any())
+{
+    <table class="table align-middle">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var user in Model.Users.Items)
+            {
+                <tr>
+                    <td>@user.DisplayName</td>
+                    <td>@user.Email</td>
+                    <td>
+                        @if (user.IsAdministrator)
+                        {
+                            <span class="badge bg-danger">Administrator</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">User</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <partial name="_Pagination" model="new PaginationViewModel(Model.Users.Page, Model.Users.TotalPages)" />
+}
+else if (Model.Query.HasSearch)
+{
+    <p class="text-muted text-center py-4">No users match your search.</p>
+}
+else
+{
+    <p class="text-muted text-center py-4">There are no users yet.</p>
+}

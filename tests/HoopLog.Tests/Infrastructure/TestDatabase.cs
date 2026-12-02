@@ -53,11 +53,33 @@ namespace HoopLog.Tests.Infrastructure
             return services;
         }
 
-        public async Task<User> AddUserAsync(string displayName = "Test User")
+        // With an email, the user name and normalized fields are filled in the way Identity does it.
+        public async Task<User> AddUserAsync(string displayName = "Test User", string? email = null)
         {
             var user = new User { DisplayName = displayName };
+            if (email is not null)
+            {
+                user.Email = user.UserName = email;
+                user.NormalizedEmail = user.NormalizedUserName = email.ToUpperInvariant();
+            }
+
             await SaveAsync(user);
             return user;
+        }
+
+        // Puts the user in an Identity role, creating the role first if it does not exist yet.
+        public async Task AddToRoleAsync(User user, string roleName)
+        {
+            await using var db = CreateContext();
+            var role = await db.Roles.SingleOrDefaultAsync(r => r.Name == roleName);
+            if (role is null)
+            {
+                role = new IdentityRole(roleName) { NormalizedName = roleName.ToUpperInvariant() };
+                db.Roles.Add(role);
+            }
+
+            db.UserRoles.Add(new IdentityUserRole<string> { UserId = user.Id, RoleId = role.Id });
+            await db.SaveChangesAsync();
         }
 
         public async Task<Team> AddTeamAsync(string name = "Test Team", string? joinCode = null)
