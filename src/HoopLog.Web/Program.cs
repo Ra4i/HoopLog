@@ -67,6 +67,12 @@ namespace HoopLog
                 options.ExpireTimeSpan = TimeSpan.FromDays(14);
             });
 
+            // Identity normally re-checks the login cookie against the database every 30 minutes. On each
+            // check it reloads the user's roles (the user stays logged in). Checking on every request makes a
+            // role change, such as removing an administrator, apply on that user's next request.
+            builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+                options.ValidationInterval = TimeSpan.Zero);
+
             var app = builder.Build();
 
             // Before the app accepts requests: bring the database schema up to date, add the roles and

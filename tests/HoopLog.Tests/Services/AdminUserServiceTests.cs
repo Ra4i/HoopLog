@@ -1,9 +1,12 @@
 namespace HoopLog.Tests.Services
 {
     using HoopLog.Data.Models;
+    using HoopLog.Data.Models.Enums;
     using HoopLog.Services;
     using HoopLog.Services.Models;
     using HoopLog.Tests.Infrastructure;
+    using Microsoft.EntityFrameworkCore;
+    using Microsoft.Extensions.DependencyInjection;
 
     public class AdminUserServiceTests : IDisposable
     {
@@ -124,10 +127,139 @@ namespace HoopLog.Tests.Services
             Assert.Equal(1, result.TotalPages);
         }
 
-        private async Task<PagedResult<AdminUserViewModel>> GetUsersAsync(AdminUserQueryModel query)
+        // PromoteAsync
+
+        [Fact]
+        public async Task PromoteAsync_GivesTheAdministratorRoleAndKeepsTheUserRole()
+        {
+            await AddUserWithRolesAsync("admin", RoleNames.User, RoleNames.Administrator);
+            var anna = await AddUserWithRolesAsync("anna", RoleNames.User);
+
+            var result = await CallAsync(s => s.PromoteAsync(anna.Id));
+
+            Assert.Equal(RoleChangeResult.Changed, result);
+            Assert.Equal(new[] { "Administrator", "User" }, await RolesOfAsync(anna));
+        }
+
+        [Fact]
+        public async Task PromoteAsync_AlreadyAnAdministrator_ChangesNothing()
+        {
+            var admin = await AddUserWithRolesAsync("admin", RoleNames.User, RoleNames.Administrator);
+
+            var result = await CallAsync(s => s.PromoteAsync(admin.Id));
+
+            Assert.Equal(RoleChangeResult.NoChange, result);
+            Assert.Equal(new[] { "Administrator", "User" }, await RolesOfAsync(admin));
+        }
+
+        [Fact]
+        public async Task PromoteAsync_UnknownUser_ReturnsNotFound()
+        {
+            await AddUserWithRolesAsync("admin", RoleNames.User, RoleNames.Administrator);
+
+            var result = await CallAsync(s => s.PromoteAsync("no-such-user"));
+
+            Assert.Equal(RoleChangeResult.NotFound, result);
+        }
+
+        // DemoteAsync
+
+        [Fact]
+        public async Task DemoteAsync_RemovesOnlyTheAdministratorRole()
+        {
+            var admin = await AddUserWithRolesAsync("admin", RoleNames.User, RoleNames.Administrator);
+            var boris = await AddUserWithRolesAsync("boris", RoleNames.User, RoleNames.Administrator);
+
+            var result = await CallAsync(s => s.DemoteAsync(boris.Id, admin.Id));
+
+            Assert.Equal(RoleChangeResult.Changed, result);
+            Assert.Equal(new[] { "User" }, await RolesOfAsync(boris));
+            Assert.Equal(new[] { "Administrator", "User" }, await RolesOfAsync(admin));
+        }
+
+        [Fact]
+        public async Task DemoteAsync_OwnRole_IsRefusedEvenWhenOtherAdministratorsExist()
+        {
+            var admin = await AddUserWithRolesAsync("admin", RoleNames.User, RoleNames.Administrator);
+            await AddUserWithRolesAsync("boris", RoleNames.User, RoleNames.Administrator);
+
+            var result = await CallAsync(s => s.DemoteAsync(admin.Id, admin.Id));
+
+            Assert.Equal(RoleChangeResult.OwnRole, result);
+            Assert.Equal(new[] { "Administrator", "User" }, await RolesOfAsync(admin));
+        }
+
+        [Fact]
+        public async Task DemoteAsync_LastAdministrator_IsRefused()
+        {
+            // The service does not rely on the requester still being an administrator,
+            // so it counts the administrators itself before removing the role.
+            var admin = await AddUserWithRolesAsync("admin", RoleNames.User, RoleNames.Administrator);
+            var anna = await AddUserWithRolesAsync("anna", RoleNames.User);
+
+            var result = await CallAsync(s => s.DemoteAsync(admin.Id, anna.Id));
+
+            Assert.Equal(RoleChangeResult.LastAdministrator, result);
+            Assert.Equal(new[] { "Administrator", "User" }, await RolesOfAsync(admin));
+        }
+
+        [Fact]
+        public async Task DemoteAsync_NotAnAdministrator_ChangesNothing()
+        {
+            var admin = await AddUserWithRolesAsync("admin", RoleNames.User, RoleNames.Administrator);
+            var anna = await AddUserWithRolesAsync("anna", RoleNames.User);
+
+            var result = await CallAsync(s => s.DemoteAsync(anna.Id, admin.Id));
+
+            Assert.Equal(RoleChangeResult.NoChange, result);
+            Assert.Equal(new[] { "User" }, await RolesOfAsync(anna));
+        }
+
+        [Fact]
+        public async Task DemoteAsync_UnknownUser_ReturnsNotFound()
+        {
+            var admin = await AddUserWithRolesAsync("admin", RoleNames.User, RoleNames.Administrator);
+
+            var result = await CallAsync(s => s.DemoteAsync("no-such-user", admin.Id));
+
+            Assert.Equal(RoleChangeResult.NotFound, result);
+        }
+
+        private Task<PagedResult<AdminUserViewModel>> GetUsersAsync(AdminUserQueryModel query) =>
+            CallAsync(s => s.GetUsersAsync(query));
+
+        // Runs the service in its own DI scope with Identity, like one web request.
+        private async Task<T> CallAsync<T>(Func<AdminUserService, Task<T>> action)
+        {
+            var services = _database.CreateIdentityServices();
+            services.AddScoped<AdminUserService>();
+
+            await using var provider = services.BuildServiceProvider();
+            await using var scope = provider.CreateAsyncScope();
+            return await action(scope.ServiceProvider.GetRequiredService<AdminUserService>());
+        }
+
+        // The name is also the start of the email, so it must be a valid user name (no spaces):
+        // Identity validates the user again whenever a role is added or removed.
+        private async Task<User> AddUserWithRolesAsync(string name, params string[] roles)
+        {
+            var user = await _database.AddUserAsync(name, $"{name}@hooplog.test");
+            foreach (var role in roles)
+            {
+                await _database.AddToRoleAsync(user, role);
+            }
+
+            return user;
+        }
+
+        private async Task<string[]> RolesOfAsync(User user)
         {
             await using var db = _database.CreateContext();
-            return await new AdminUserService(db).GetUsersAsync(query);
+            return await db.UserRoles
+                .Where(ur => ur.UserId == user.Id)
+                .Join(db.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name!)
+                .OrderBy(name => name)
+                .ToArrayAsync();
         }
 
         private async Task AddThreeUsersAsync()

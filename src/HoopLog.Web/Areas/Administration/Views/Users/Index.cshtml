@@ -9,6 +9,15 @@
 
 <partial name="_AdminNav" />
 
+@if (TempData["Message"] is string message)
+{
+    <div class="alert alert-success" role="status">@message</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
 <form asp-action="Index" method="get" class="row g-3 align-items-end mb-3">
     <div asp-validation-summary="All" class="text-danger"></div>
     <div class="col-md-6">
@@ -29,6 +38,7 @@
                 <th>Name</th>
                 <th>Email</th>
                 <th>Role</th>
+                <th></th>
             </tr>
         </thead>
         <tbody>
@@ -45,6 +55,30 @@
                         else
                         {
                             <span class="badge bg-secondary">User</span>
+                        }
+                    </td>
+                    <td class="text-end">
+                        @if (user.Id == Model.CurrentUserId)
+                        {
+                            <span class="text-muted small">This is you</span>
+                        }
+                        else if (user.IsAdministrator)
+                        {
+                            <form asp-action="Demote" asp-route-id="@user.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('Remove the Administrator role from this user?');">
+                                <input type="hidden" name="Search" value="@Model.Query.Search" />
+                                <input type="hidden" name="Page" value="@Model.Users.Page" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Remove administrator</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form asp-action="Promote" asp-route-id="@user.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('Give this user the Administrator role?');">
+                                <input type="hidden" name="Search" value="@Model.Query.Search" />
+                                <input type="hidden" name="Page" value="@Model.Users.Page" />
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Make administrator</button>
+                            </form>
                         }
                     </td>
                 </tr>
