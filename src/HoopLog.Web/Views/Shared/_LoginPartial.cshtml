@@ -14,14 +14,14 @@
             <span class="nav-link nav-link-custom">Hello, @greetingName</span>
         </li>
         <li class="nav-item">
-            <form asp-controller="Account" asp-action="Logout" method="post">
+            <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
                 <button type="submit" class="nav-link nav-link-custom btn btn-link">Logout</button>
             </form>
         </li>
     }
     else
     {
-        <li class="nav-item"><a class="nav-link nav-link-custom" asp-controller="Account" asp-action="Register">Register</a></li>
-        <li class="nav-item"><a class="nav-link nav-link-custom" asp-controller="Account" asp-action="Login">Login</a></li>
+        <li class="nav-item"><a class="nav-link nav-link-custom" asp-area="" asp-controller="Account" asp-action="Register">Register</a></li>
+        <li class="nav-item"><a class="nav-link nav-link-custom" asp-area="" asp-controller="Account" asp-action="Login">Login</a></li>
     }
 </ul>

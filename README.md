@@ -131,6 +131,7 @@ The coverlet collector writes a `coverage.cobertura.xml` file into a new folder 
 | Folder | Contents |
 |---|---|
 | `src/HoopLog.Web/Controllers` | MVC controllers: Account, Home, Teams, Drills, Sessions |
+| `src/HoopLog.Web/Areas/Administration` | The Administration area: its controllers inherit `AdministrationController`, which requires the `Administrator` role, and its views |
 | `src/HoopLog.Services` | Business logic and data access behind interfaces (`ITeamService`, `IDrillService`, `ISessionService`) |
 | `src/HoopLog.Services/Models` | Query and result models that the services take and return (`PagedResult`, `SessionQueryModel`, team details and progress) |
 | `src/HoopLog.Data` | The EF Core `HoopLogDbContext` |
@@ -144,7 +145,8 @@ The coverlet collector writes a `coverage.cobertura.xml` file into a new folder 
 
 ## Authorization model
 
-- **Roles belong to a team, not to a user.** `TeamMembership.Role` is `Coach` or `Player` for one specific team. There are no global roles, and no roles are stored in the login cookie. Permissions are read from the database on every request, so removing a member takes effect right away.
+- **Team roles belong to a team.** `TeamMembership.Role` is `Coach` or `Player` for one specific team. Team permissions are read from the database on every request, so removing a member takes effect right away.
+- **Site-wide roles come from ASP.NET Core Identity.** Every account has the `User` role, and administrators also have `Administrator`. Identity stores the roles in the login cookie when the user logs in. The **Administration** area (`/Administration`) needs the `Administrator` role: its link is shown only to administrators, other users who open it are sent to the Access denied page, and anonymous visitors to the login page.
 - **All data access is scoped inside the service queries.** Sessions and results can only be read or changed by their owner. Drills can be logged only by members of the drill's team and managed only by its coaches. The progress page shows only the team's current players.
 - **Missing and forbidden look the same.** If a record does not exist or belongs to someone else, the app returns 404, so it never confirms that another user's data exists.
 - The **Drills** page needs the "Coach" policy (you coach at least one team). The **Drills** link is shown only to coaches, and other users who open the page are sent to an Access denied page.

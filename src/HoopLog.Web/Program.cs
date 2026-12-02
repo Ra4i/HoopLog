@@ -96,6 +96,12 @@ namespace HoopLog
             app.UseAuthentication();
             app.UseAuthorization();
 
+            // Area route first, so /Administration/... is matched with its area before the default route.
+            // {area:exists} only matches area names that controllers declare with [Area].
+            app.MapControllerRoute(
+                name: "areas",
+                pattern: "{area:exists}/{controller=Dashboard}/{action=Index}/{id?}");
+
             app.MapControllerRoute(
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}");
