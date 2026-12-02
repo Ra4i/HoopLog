@@ -1,6 +1,7 @@
 namespace HoopLog.ViewModels
 {
     using Data.Models;
+    using Services.Models;
 
     public class SessionListViewModel
     {

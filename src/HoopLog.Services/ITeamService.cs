@@ -2,7 +2,7 @@
 {
     using Data.Models;
     using Data.Models.Enums;
-    using ViewModels;
+    using HoopLog.Services.Models;
     public interface ITeamService
     {
         Task<Team> CreateAsync(string name, string userId);

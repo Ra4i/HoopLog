@@ -5,6 +5,7 @@
     using Microsoft.AspNetCore.Mvc;
     using System.Security.Claims;
     using Services;
+    using Services.Models;
     using ViewModels;
 
     public class SessionsController : Controller

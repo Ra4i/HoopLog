@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HoopLog.Data\HoopLog.Data.csproj" />
+    <ProjectReference Include="..\HoopLog.Services\HoopLog.Services.csproj" />
   </ItemGroup>
 
 </Project>

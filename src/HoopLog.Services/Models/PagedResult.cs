@@ -1,4 +1,4 @@
-namespace HoopLog.ViewModels
+namespace HoopLog.Services.Models
 {
     // One page of a longer list, together with what the pager needs to render.
     public class PagedResult<T>

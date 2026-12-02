@@ -1,4 +1,4 @@
-namespace HoopLog.ViewModels
+namespace HoopLog.Services.Models
 {
     using System.ComponentModel.DataAnnotations;
 

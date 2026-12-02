@@ -5,7 +5,7 @@
     using Data.Models.Enums;
     using Microsoft.EntityFrameworkCore;
     using System.Security.Cryptography;
-    using ViewModels;
+    using HoopLog.Services.Models;
 
     public class TeamService : ITeamService
     {

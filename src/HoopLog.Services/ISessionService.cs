@@ -1,7 +1,7 @@
 namespace HoopLog.Services
 {
     using Data.Models;
-    using ViewModels;
+    using HoopLog.Services.Models;
 
     public interface ISessionService
     {

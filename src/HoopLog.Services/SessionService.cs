@@ -3,7 +3,7 @@
     using Data;
     using Data.Models;
     using Microsoft.EntityFrameworkCore;
-    using ViewModels;
+    using HoopLog.Services.Models;
 
     public class SessionService : ISessionService
     {
