@@ -24,15 +24,14 @@ HoopLog is a web app for logging basketball training. Players record their train
 
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 - SQL Server LocalDB, which is installed with Visual Studio's "ASP.NET and web development" workload, or any SQL Server instance
-- The EF Core command-line tool:
 
-  ```
-  dotnet tool install --global dotnet-ef
-  ```
+The EF Core command-line tool does not need a global install: the repository pins `dotnet-ef` 8.0.31 in `dotnet-tools.json`, and setup step 3 installs it.
 
 ## Setup
 
-No configuration is needed. The default connection string in `appsettings.json` uses LocalDB (`(localdb)\MSSQLLocalDB`, database `HoopLog`).
+No configuration is needed. The default connection string in `src/HoopLog.Web/appsettings.json` uses LocalDB (`(localdb)\MSSQLLocalDB`, database `HoopLog`).
+
+The code is split into three projects under `src/` (`HoopLog.Web`, `HoopLog.Services`, `HoopLog.Data`) and a test project under `tests/`. The commands below name the project folder they work on, because the .NET 8 SDK cannot read the `HoopLog.slnx` solution file (newer SDKs can).
 
 1. Clone the repository:
 
@@ -40,43 +39,69 @@ No configuration is needed. The default connection string in `appsettings.json` 
    git clone https://github.com/Ra4i/HoopLog.git
    ```
 
-2. Go into the project folder (it contains `HoopLog.csproj`):
+2. Go into the repository folder. Run all the commands below from here:
 
    ```
    cd HoopLog
    ```
 
-3. Build the project. This also restores the NuGet packages, which `dotnet ef` needs on a fresh clone:
+3. Install the pinned EF Core command-line tool (`dotnet-ef` 8.0.31) for this repository:
 
    ```
-   dotnet build
+   dotnet tool restore
    ```
 
-4. Create the database:
+4. Build the web app. This also builds `HoopLog.Services` and `HoopLog.Data` and restores the NuGet packages, which `dotnet ef` needs on a fresh clone:
 
    ```
-   dotnet ef database update
+   dotnet build src/HoopLog.Web
    ```
 
-5. Start the app:
+5. Create the database:
 
    ```
-   dotnet run
+   dotnet ef database update --project src/HoopLog.Data --startup-project src/HoopLog.Web
    ```
 
-   `dotnet run` uses the `http` launch profile. Open **http://localhost:5161** in your browser.
+   `--project` points to `HoopLog.Data`, which holds the `DbContext` and the migrations. `--startup-project` points to the web app, which holds the configuration with the connection string.
 
-   In Visual Studio, open `HoopLog.csproj` and press **F5**. To use HTTPS instead, run `dotnet run --launch-profile https` and open **https://localhost:7190**. If the browser warns about the certificate, run `dotnet dev-certs https --trust` once.
+6. Start the app:
+
+   ```
+   dotnet run --project src/HoopLog.Web
+   ```
+
+   This uses the `http` launch profile. Open **http://localhost:5161** in your browser.
+
+   In Visual Studio, open `HoopLog.slnx`, right-click the **HoopLog** project, choose **Set as Startup Project**, and press **F5**. To use HTTPS instead, run `dotnet run --project src/HoopLog.Web --launch-profile https` and open **https://localhost:7190**. If the browser warns about the certificate, run `dotnet dev-certs https --trust` once.
 
 ## Configuration (optional)
 
-To use a different SQL Server, copy `.env.example` to `.env` in the project folder and set `ConnectionStrings__DefaultConnection`. `.env.example` starts with the same LocalDB value as `appsettings.json`; replace it with your own, for example:
+To use a different SQL Server, copy `.env.example` to `.env` in the repository root (the folder that contains `HoopLog.slnx`) and set `ConnectionStrings__DefaultConnection`. `.env.example` starts with the same LocalDB value as `appsettings.json`; replace it with your own, for example:
 
 ```
 ConnectionStrings__DefaultConnection=Server=YOUR_SERVER;Database=HoopLog;User Id=YOUR_USER;Password=YOUR_PASSWORD;TrustServerCertificate=True
 ```
 
-The app loads `.env` at startup as environment variables, and environment variables override `appsettings.json`. `.env` is listed in `.gitignore`, so it is never committed. Run `dotnet ef database update` again after changing the connection string.
+At startup the app looks for `.env` in the current folder and then in each parent folder, so the file in the repository root is found whether the app starts from the root or from `src/HoopLog.Web`. Its values are loaded as environment variables, and environment variables override `appsettings.json`. `.env` is listed in `.gitignore`, so it is never committed. Run the `dotnet ef database update` command from setup step 5 again after changing the connection string.
+
+## Tests
+
+The unit tests are in `tests/HoopLog.Tests` (xUnit). They test the services in `HoopLog.Services` against an in-memory SQLite database, so they need no SQL Server and no `.env` file. Run them from the repository root:
+
+```
+dotnet test tests/HoopLog.Tests
+```
+
+### Test coverage
+
+To measure code coverage of the services:
+
+```
+dotnet test tests/HoopLog.Tests --collect:"XPlat Code Coverage" --settings tests/HoopLog.Tests/coverlet.runsettings
+```
+
+The coverlet collector writes a `coverage.cobertura.xml` file into a new folder under `tests/HoopLog.Tests/TestResults/`, which is ignored by git. The `line-rate` of the `HoopLog.Services` package in that file is the line coverage. The settings file limits the measurement to `HoopLog.Services`, because the generated EF Core migrations in `HoopLog.Data` would otherwise hide the real number.
 
 ## Getting started
 
@@ -91,14 +116,17 @@ The app loads `.env` at startup as environment variables, and environment variab
 
 | Folder | Contents |
 |---|---|
-| `Controllers` | MVC controllers: Account, Home, Teams, Drills, Sessions |
-| `Services` | Business logic and data access behind interfaces (`ITeamService`, `IDrillService`, `ISessionService`) |
-| `Data/Models` | EF Core entities (User, Team, TeamMembership, Drill, DrillResult, TrainingSession) and enums |
-| `ViewModels` | Input models with validation attributes, view models for pages, and small display helpers (`DrillResultFormatter`, `EnumDisplayExtensions`) |
-| `Views` | Razor views, the shared layout and partial views |
-| `Authorization` | The "Coach" policy requirement and its handler |
-| `Migrations` | EF Core migrations for the database schema |
-| `wwwroot` | Static files: CSS, JavaScript, and the Bootstrap and jQuery libraries |
+| `src/HoopLog.Web/Controllers` | MVC controllers: Account, Home, Teams, Drills, Sessions |
+| `src/HoopLog.Services` | Business logic and data access behind interfaces (`ITeamService`, `IDrillService`, `ISessionService`) |
+| `src/HoopLog.Services/Models` | Query and result models that the services take and return (`PagedResult`, `SessionQueryModel`, team details and progress) |
+| `src/HoopLog.Data` | The EF Core `HoopLogDbContext` |
+| `src/HoopLog.Data/Models` | EF Core entities (User, Team, TeamMembership, Drill, DrillResult, TrainingSession) and enums |
+| `src/HoopLog.Web/ViewModels` | Input models with validation attributes, view models for pages, and small display helpers (`DrillResultFormatter`, `EnumDisplayExtensions`) |
+| `src/HoopLog.Web/Views` | Razor views, the shared layout and partial views |
+| `src/HoopLog.Web/Authorization` | The "Coach" policy requirement and its handler |
+| `src/HoopLog.Data/Migrations` | EF Core migrations for the database schema |
+| `src/HoopLog.Web/wwwroot` | Static files: CSS, JavaScript, and the Bootstrap and jQuery libraries |
+| `tests/HoopLog.Tests` | xUnit unit tests for the services, with an in-memory SQLite test database |
 
 ## Authorization model
 
