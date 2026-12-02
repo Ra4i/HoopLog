@@ -25,6 +25,7 @@ namespace HoopLog
                 options.AddPolicy("Coach", policy => policy.AddRequirements(new CoachRequirement())));
             builder.Services.AddScoped<IAuthorizationHandler, CoachRequirementHandler>();
 
+            builder.Services.AddScoped<IAccountService, AccountService>();
             builder.Services.AddScoped<IDrillService, DrillService>();
             builder.Services.AddScoped<ISessionService, SessionService>();
             builder.Services.AddScoped<ITeamService, TeamService>();

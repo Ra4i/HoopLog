@@ -4,21 +4,25 @@ namespace HoopLog.Controllers
     using Microsoft.AspNetCore.Authorization;
     using Microsoft.AspNetCore.Identity;
     using Microsoft.AspNetCore.Mvc;
+    using Services;
     using ViewModels;
 
     public class AccountController : Controller
     {
         private readonly UserManager<User> _userManager;
         private readonly SignInManager<User> _signInManager;
+        private readonly IAccountService _accountService;
         private readonly ILogger<AccountController> _logger;
 
         public AccountController(
             UserManager<User> userManager,
             SignInManager<User> signInManager,
+            IAccountService accountService,
             ILogger<AccountController> logger)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _accountService = accountService;
             _logger = logger;
         }
 
@@ -43,7 +47,8 @@ namespace HoopLog.Controllers
                 DisplayName = input.Name
             };
 
-            var result = await _userManager.CreateAsync(user, input.Password);
+            // Creates the account with the User role; on failure nothing is saved.
+            var result = await _accountService.RegisterAsync(user, input.Password);
             if (!result.Succeeded)
             {
                 foreach (var error in result.Errors)
