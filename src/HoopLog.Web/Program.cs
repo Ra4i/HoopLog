@@ -9,10 +9,11 @@ namespace HoopLog
     using Microsoft.AspNetCore.Mvc.Authorization;
     using Microsoft.EntityFrameworkCore;
     using Services;
+    using Services.Seeding;
 
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             DotNetEnv.Env.TraversePath().Load();
             var builder = WebApplication.CreateBuilder(args);
@@ -27,6 +28,9 @@ namespace HoopLog
             builder.Services.AddScoped<IDrillService, DrillService>();
             builder.Services.AddScoped<ISessionService, SessionService>();
             builder.Services.AddScoped<ITeamService, TeamService>();
+
+            builder.Services.Configure<SeedOptions>(builder.Configuration.GetSection(SeedOptions.SectionName));
+            builder.Services.AddScoped<IdentitySeeder>();
 
             builder.Services.AddDbContext<HoopLogDbContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -62,6 +66,14 @@ namespace HoopLog
 
             var app = builder.Build();
 
+            // Before the app accepts requests: bring the database schema up to date,
+            // then add the roles and the administrator account if they are missing.
+            using (var scope = app.Services.CreateScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<HoopLogDbContext>().Database.MigrateAsync();
+                await scope.ServiceProvider.GetRequiredService<IdentitySeeder>().SeedAsync();
+            }
+
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
             {
@@ -85,7 +97,7 @@ namespace HoopLog
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}");
 
-            app.Run();
+            await app.RunAsync();
         }
     }
 }

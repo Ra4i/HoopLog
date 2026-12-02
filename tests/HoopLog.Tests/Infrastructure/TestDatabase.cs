@@ -3,8 +3,10 @@ namespace HoopLog.Tests.Infrastructure
     using HoopLog.Data;
     using HoopLog.Data.Models;
     using HoopLog.Data.Models.Enums;
+    using Microsoft.AspNetCore.Identity;
     using Microsoft.Data.Sqlite;
     using Microsoft.EntityFrameworkCore;
+    using Microsoft.Extensions.DependencyInjection;
 
     // A fresh SQLite in-memory database for one test.
     // An in-memory SQLite database only exists while its connection is open, so the
@@ -34,6 +36,21 @@ namespace HoopLog.Tests.Infrastructure
                 .Options;
 
             return new HoopLogDbContext(options);
+        }
+
+        // Services for code that works through ASP.NET Core Identity (UserManager, RoleManager)
+        // instead of the DbContext. Its stores use contexts from CreateContext, so they work on
+        // this same database. Like Program.cs, emails must be unique: only then does Identity
+        // also reject a badly formed email. Other options keep Identity's defaults.
+        public IServiceCollection CreateIdentityServices()
+        {
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddScoped(_ => CreateContext());
+            services.AddIdentityCore<User>(options => options.User.RequireUniqueEmail = true)
+                .AddRoles<IdentityRole>()
+                .AddEntityFrameworkStores<HoopLogDbContext>();
+            return services;
         }
 
         public async Task<User> AddUserAsync(string displayName = "Test User")

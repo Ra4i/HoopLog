@@ -85,6 +85,16 @@ ConnectionStrings__DefaultConnection=Server=YOUR_SERVER;Database=HoopLog;User Id
 
 At startup the app looks for `.env` in the current folder and then in each parent folder, so the file in the repository root is found whether the app starts from the root or from `src/HoopLog.Web`. Its values are loaded as environment variables, and environment variables override `appsettings.json`. `.env` is listed in `.gitignore`, so it is never committed. Run the `dotnet ef database update` command from setup step 5 again after changing the connection string.
 
+## Administrator account
+
+When the app starts, it applies any pending migrations, creates the `User` and `Administrator` roles if they are missing, and creates an administrator account from the `Seed` section of `src/HoopLog.Web/appsettings.json`:
+
+| Email | Password |
+|---|---|
+| `admin@hooplog.local` | `Demo-Admin-123` |
+
+These are **demo credentials for local use only**. To use your own, set `Seed__AdminEmail` and `Seed__AdminPassword` in `.env`; never run the app on a public server with the demo values. If either value is empty, the roles are still created but no administrator account is. The account is created only once: changing the password in configuration later does not change the password of an existing account.
+
 ## Tests
 
 The unit tests are in `tests/HoopLog.Tests` (xUnit). They test the services in `HoopLog.Services` against an in-memory SQLite database, so they need no SQL Server and no `.env` file. Run them from the repository root:
