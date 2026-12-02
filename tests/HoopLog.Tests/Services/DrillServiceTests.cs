@@ -1,0 +1,398 @@
+namespace HoopLog.Tests.Services
+{
+    using HoopLog.Data.Models;
+    using HoopLog.Data.Models.Enums;
+    using HoopLog.Services;
+    using HoopLog.Tests.Infrastructure;
+    using Microsoft.EntityFrameworkCore;
+
+    public class DrillServiceTests : IDisposable
+    {
+        private readonly TestDatabase _database = new();
+
+        public void Dispose() => _database.Dispose();
+
+        // GetAvailableDrillsAsync (drills a user may log results for)
+
+        [Fact]
+        public async Task GetAvailableDrillsAsync_ReturnsActiveDrillsOfAllMyTeams_SortedByNameThenTeam()
+        {
+            var me = await _database.AddUserAsync();
+            var other = await _database.AddUserAsync();
+            var alpha = await AddTeamAsPlayerAsync(me, "Alpha");
+            var bravo = await AddCoachedTeamAsync(me, "Bravo");
+            var charlie = await AddCoachedTeamAsync(other, "Charlie"); // I am not a member
+            await _database.AddDrillAsync(alpha, "Layups");
+            await _database.AddDrillAsync(alpha, "Old drill", isArchived: true);
+            await _database.AddDrillAsync(bravo, "Layups");
+            await _database.AddDrillAsync(bravo, "Free throws");
+            await _database.AddDrillAsync(charlie, "Not my team");
+
+            var drills = await CallAsync(s => s.GetAvailableDrillsAsync(me.Id));
+
+            Assert.Equal(
+                new[] { "Free throws / Bravo", "Layups / Alpha", "Layups / Bravo" },
+                drills.Select(d => $"{d.Name} / {d.Team.Name}"));
+        }
+
+        // GetAvailableByIdAsync
+
+        [Fact]
+        public async Task GetAvailableByIdAsync_ActiveDrillOfMyTeam_ReturnsIt()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddTeamAsPlayerAsync(me);
+            var drill = await _database.AddDrillAsync(team, "Layups");
+
+            var found = await CallAsync(s => s.GetAvailableByIdAsync(drill.Id, me.Id));
+
+            Assert.NotNull(found);
+            Assert.Equal("Layups", found.Name);
+        }
+
+        [Fact]
+        public async Task GetAvailableByIdAsync_DrillOfATeamIAmNotIn_ReturnsNull()
+        {
+            var me = await _database.AddUserAsync();
+            var other = await _database.AddUserAsync();
+            var othersTeam = await AddCoachedTeamAsync(other);
+            var drill = await _database.AddDrillAsync(othersTeam);
+
+            Assert.Null(await CallAsync(s => s.GetAvailableByIdAsync(drill.Id, me.Id)));
+        }
+
+        [Fact]
+        public async Task GetAvailableByIdAsync_ArchivedDrill_ReturnsNull()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddTeamAsPlayerAsync(me);
+            var drill = await _database.AddDrillAsync(team, isArchived: true);
+
+            Assert.Null(await CallAsync(s => s.GetAvailableByIdAsync(drill.Id, me.Id)));
+        }
+
+        // GetManagedDrillsAsync (drills a coach may edit)
+
+        [Fact]
+        public async Task GetManagedDrillsAsync_ReturnsActiveDrillsOfTeamsICoach_SortedByTeamThenName()
+        {
+            var me = await _database.AddUserAsync();
+            var bravo = await AddCoachedTeamAsync(me, "Bravo");
+            var alpha = await AddCoachedTeamAsync(me, "Alpha");
+            var charlie = await AddTeamAsPlayerAsync(me, "Charlie"); // I only play here
+            await _database.AddDrillAsync(bravo, "Ball handling");
+            await _database.AddDrillAsync(alpha, "Shooting");
+            await _database.AddDrillAsync(alpha, "Defense");
+            await _database.AddDrillAsync(alpha, "Old drill", isArchived: true);
+            await _database.AddDrillAsync(charlie, "Players only");
+
+            var drills = await CallAsync(s => s.GetManagedDrillsAsync(me.Id));
+
+            Assert.Equal(
+                new[] { "Alpha / Defense", "Alpha / Shooting", "Bravo / Ball handling" },
+                drills.Select(d => $"{d.Team.Name} / {d.Name}"));
+        }
+
+        // GetCoachedTeamsAsync
+
+        [Fact]
+        public async Task GetCoachedTeamsAsync_ReturnsOnlyTeamsICoach_SortedByName()
+        {
+            var me = await _database.AddUserAsync();
+            var other = await _database.AddUserAsync();
+            await AddCoachedTeamAsync(me, "Bravo");
+            await AddCoachedTeamAsync(me, "Alpha");
+            await AddTeamAsPlayerAsync(me, "Charlie");
+            await AddCoachedTeamAsync(other, "Delta");
+
+            var teams = await CallAsync(s => s.GetCoachedTeamsAsync(me.Id));
+
+            Assert.Equal(new[] { "Alpha", "Bravo" }, teams.Select(t => t.Name));
+        }
+
+        // GetManagedByIdAsync
+
+        [Fact]
+        public async Task GetManagedByIdAsync_CoachOfTeam_ReturnsDrillWithTeam()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me, "Alpha");
+            var drill = await _database.AddDrillAsync(team, "Layups");
+
+            var found = await CallAsync(s => s.GetManagedByIdAsync(drill.Id, me.Id));
+
+            Assert.NotNull(found);
+            Assert.Equal("Layups", found.Name);
+            Assert.Equal("Alpha", found.Team.Name);
+        }
+
+        [Fact]
+        public async Task GetManagedByIdAsync_PlayerOfTeam_ReturnsNull()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddTeamAsPlayerAsync(me);
+            var drill = await _database.AddDrillAsync(team);
+
+            Assert.Null(await CallAsync(s => s.GetManagedByIdAsync(drill.Id, me.Id)));
+        }
+
+        [Fact]
+        public async Task GetManagedByIdAsync_ArchivedDrill_ReturnsNull()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            var drill = await _database.AddDrillAsync(team, isArchived: true);
+
+            Assert.Null(await CallAsync(s => s.GetManagedByIdAsync(drill.Id, me.Id)));
+        }
+
+        // CreateAsync
+
+        [Fact]
+        public async Task CreateAsync_CoachOfTeam_SavesActiveDrillInThatTeam()
+        {
+            var me = await _database.AddUserAsync();
+            var myTeam = await AddCoachedTeamAsync(me);
+            var otherTeam = await _database.AddTeamAsync("Other team");
+            var drill = new Drill
+            {
+                Name = "Layups",
+                Category = Category.Shooting,
+                Description = "Both hands",
+                MetricType = DrillMetricType.Count,
+                TeamId = otherTeam.Id, // must be replaced by the checked team
+                IsArchived = true      // a new drill always starts active
+            };
+
+            var created = await CallAsync(s => s.CreateAsync(drill, myTeam.Id, me.Id));
+
+            Assert.True(created);
+            await using var db = _database.CreateContext();
+            var saved = await db.Drills.SingleAsync();
+            Assert.Equal(myTeam.Id, saved.TeamId);
+            Assert.False(saved.IsArchived);
+            Assert.Equal("Layups", saved.Name);
+            Assert.Equal(DrillMetricType.Count, saved.MetricType);
+        }
+
+        [Fact]
+        public async Task CreateAsync_PlayerOfTeam_ReturnsFalseAndSavesNothing()
+        {
+            var me = await _database.AddUserAsync();
+            await AddCoachedTeamAsync(me, "Team I coach");
+            var teamIPlayIn = await AddTeamAsPlayerAsync(me, "Team I play in");
+
+            var created = await CallAsync(s => s.CreateAsync(NewDrill(), teamIPlayIn.Id, me.Id));
+
+            Assert.False(created);
+            await AssertDrillCountAsync(0);
+        }
+
+        [Fact]
+        public async Task CreateAsync_TeamCoachedBySomeoneElse_ReturnsFalseAndSavesNothing()
+        {
+            var me = await _database.AddUserAsync();
+            var other = await _database.AddUserAsync();
+            var othersTeam = await AddCoachedTeamAsync(other);
+
+            var created = await CallAsync(s => s.CreateAsync(NewDrill(), othersTeam.Id, me.Id));
+
+            Assert.False(created);
+            await AssertDrillCountAsync(0);
+        }
+
+        // UpdateAsync
+
+        [Fact]
+        public async Task UpdateAsync_CoachAndNoResults_SavesAllFieldsIncludingMetricType()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            var drill = await _database.AddDrillAsync(team, "Layups", DrillMetricType.MakesAttempts);
+
+            var outcome = await CallAsync(s => s.UpdateAsync(new Drill
+            {
+                Id = drill.Id,
+                Name = "Plank",
+                Category = Category.Fitness,
+                Description = "Hold the position",
+                MetricType = DrillMetricType.Duration
+            }, me.Id));
+
+            Assert.Equal(DrillUpdateResult.Updated, outcome);
+            var saved = await ReadDrillAsync(drill.Id);
+            Assert.Equal("Plank", saved.Name);
+            Assert.Equal(Category.Fitness, saved.Category);
+            Assert.Equal("Hold the position", saved.Description);
+            Assert.Equal(DrillMetricType.Duration, saved.MetricType);
+            Assert.Equal(team.Id, saved.TeamId);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_ChangingMetricTypeWhenResultsExist_ReturnsMetricTypeLockedAndChangesNothing()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            var drill = await _database.AddDrillAsync(team, "Layups", DrillMetricType.MakesAttempts);
+            await AddResultByPlayerAsync(team, drill);
+
+            var outcome = await CallAsync(s => s.UpdateAsync(new Drill
+            {
+                Id = drill.Id,
+                Name = "Renamed",
+                Category = Category.Shooting,
+                Description = "Changed",
+                MetricType = DrillMetricType.Count
+            }, me.Id));
+
+            Assert.Equal(DrillUpdateResult.MetricTypeLocked, outcome);
+            var saved = await ReadDrillAsync(drill.Id);
+            Assert.Equal("Layups", saved.Name);
+            Assert.Equal(DrillMetricType.MakesAttempts, saved.MetricType);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_SameMetricTypeWhenResultsExist_SavesOtherFields()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            var drill = await _database.AddDrillAsync(team, "Layups", DrillMetricType.MakesAttempts);
+            await AddResultByPlayerAsync(team, drill);
+
+            var outcome = await CallAsync(s => s.UpdateAsync(new Drill
+            {
+                Id = drill.Id,
+                Name = "Reverse layups",
+                Category = Category.Shooting,
+                Description = "Changed",
+                MetricType = DrillMetricType.MakesAttempts
+            }, me.Id));
+
+            Assert.Equal(DrillUpdateResult.Updated, outcome);
+            Assert.Equal("Reverse layups", (await ReadDrillAsync(drill.Id)).Name);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_PlayerOfTeam_ReturnsNotFoundAndChangesNothing()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddTeamAsPlayerAsync(me);
+            var drill = await _database.AddDrillAsync(team, "Layups");
+
+            var outcome = await CallAsync(s => s.UpdateAsync(NewDrill(drill.Id, "Renamed"), me.Id));
+
+            Assert.Equal(DrillUpdateResult.NotFound, outcome);
+            Assert.Equal("Layups", (await ReadDrillAsync(drill.Id)).Name);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_ArchivedDrill_ReturnsNotFoundAndChangesNothing()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            var drill = await _database.AddDrillAsync(team, "Layups", isArchived: true);
+
+            var outcome = await CallAsync(s => s.UpdateAsync(NewDrill(drill.Id, "Renamed"), me.Id));
+
+            Assert.Equal(DrillUpdateResult.NotFound, outcome);
+            Assert.Equal("Layups", (await ReadDrillAsync(drill.Id)).Name);
+        }
+
+        // ArchiveAsync
+
+        [Fact]
+        public async Task ArchiveAsync_CoachOfTeam_ArchivesDrillAndKeepsItsResults()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            var drill = await _database.AddDrillAsync(team);
+            await AddResultByPlayerAsync(team, drill);
+
+            var archived = await CallAsync(s => s.ArchiveAsync(drill.Id, me.Id));
+
+            Assert.True(archived);
+            Assert.True((await ReadDrillAsync(drill.Id)).IsArchived);
+            await using var db = _database.CreateContext();
+            Assert.Equal(1, await db.DrillResults.CountAsync(r => r.DrillId == drill.Id));
+        }
+
+        [Fact]
+        public async Task ArchiveAsync_PlayerOfTeam_ReturnsFalseAndKeepsDrillActive()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddTeamAsPlayerAsync(me);
+            var drill = await _database.AddDrillAsync(team);
+
+            var archived = await CallAsync(s => s.ArchiveAsync(drill.Id, me.Id));
+
+            Assert.False(archived);
+            Assert.False((await ReadDrillAsync(drill.Id)).IsArchived);
+        }
+
+        [Fact]
+        public async Task ArchiveAsync_AlreadyArchivedDrill_ReturnsFalse()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            var drill = await _database.AddDrillAsync(team, isArchived: true);
+
+            Assert.False(await CallAsync(s => s.ArchiveAsync(drill.Id, me.Id)));
+        }
+
+        // Helpers
+
+        // Runs the service on its own context, like a single web request,
+        // so the checks afterwards read what was really saved.
+        private async Task<T> CallAsync<T>(Func<DrillService, Task<T>> call)
+        {
+            await using var db = _database.CreateContext();
+            return await call(new DrillService(db));
+        }
+
+        // A team where the given user is the coach.
+        private async Task<Team> AddCoachedTeamAsync(User coach, string name = "Test Team")
+        {
+            var team = await _database.AddTeamAsync(name);
+            await _database.AddMembershipAsync(team, coach, TeamRole.Coach);
+            return team;
+        }
+
+        // A team coached by someone else, where the given user is a player.
+        private async Task<Team> AddTeamAsPlayerAsync(User player, string name = "Test Team")
+        {
+            var team = await AddCoachedTeamAsync(await _database.AddUserAsync("Other coach"), name);
+            await _database.AddMembershipAsync(team, player, TeamRole.Player);
+            return team;
+        }
+
+        // A player of the team logs one result for the drill.
+        private async Task AddResultByPlayerAsync(Team team, Drill drill)
+        {
+            var player = await _database.AddUserAsync("Player");
+            await _database.AddMembershipAsync(team, player, TeamRole.Player);
+            var session = await _database.AddSessionAsync(player, new DateTime(2026, 11, 1));
+            await _database.AddDrillResultAsync(session, drill);
+        }
+
+        private static Drill NewDrill(int id = 0, string name = "New drill") => new()
+        {
+            Id = id,
+            Name = name,
+            Category = Category.Shooting,
+            Description = "Description",
+            MetricType = DrillMetricType.MakesAttempts
+        };
+
+        private async Task<Drill> ReadDrillAsync(int id)
+        {
+            await using var db = _database.CreateContext();
+            return await db.Drills.SingleAsync(d => d.Id == id);
+        }
+
+        private async Task AssertDrillCountAsync(int expected)
+        {
+            await using var db = _database.CreateContext();
+            Assert.Equal(expected, await db.Drills.CountAsync());
+        }
+    }
+}
