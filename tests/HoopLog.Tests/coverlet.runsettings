@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Code coverage settings for coverlet.collector.
+  Only the HoopLog.Services assembly is measured: it holds the business logic the unit tests target.
+  Without this filter, the generated EF Core migrations in HoopLog.Data would hide the real number.
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[HoopLog.Services]*</Include>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>
