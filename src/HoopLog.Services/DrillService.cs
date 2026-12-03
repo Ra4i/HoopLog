@@ -4,9 +4,12 @@
     using Data.Models;
     using Data.Models.Enums;
     using Microsoft.EntityFrameworkCore;
+    using HoopLog.Services.Models;
 
     public class DrillService : IDrillService
     {
+        public const int PageSize = 10;
+
         private readonly HoopLogDbContext _db;
 
         public DrillService(HoopLogDbContext db)
@@ -34,16 +37,41 @@
                     d.Team.Memberships.Any(m => m.UserId == userId));
         }
 
-        public async Task<IEnumerable<Drill>> GetManagedDrillsAsync(string userId)
+        public async Task<PagedResult<Drill>> GetManagedDrillsAsync(string userId, DrillQueryModel query)
         {
-            return await _db.Drills
+            var drills = _db.Drills
                 .AsNoTracking()
-                .Include(d => d.Team)
                 .Where(d => !d.IsArchived &&
-                            d.Team.Memberships.Any(m => m.UserId == userId && m.Role == TeamRole.Coach))
+                            d.Team.Memberships.Any(m => m.UserId == userId && m.Role == TeamRole.Coach));
+
+            // Matches part of the drill name or description, ignoring upper/lower case. Both sides are
+            // upper-cased, so the result does not depend on the database's collation.
+            var search = query.Search?.Trim();
+            if (!string.IsNullOrEmpty(search))
+            {
+                var term = search.ToUpperInvariant();
+                drills = drills.Where(d =>
+                    d.Name.ToUpper().Contains(term) ||
+                    d.Description.ToUpper().Contains(term));
+            }
+
+            var totalCount = await drills.CountAsync();
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
+            var page = Math.Clamp(query.Page, 1, totalPages);
+
+            // The team id keeps two teams with the same name apart, and the drill id gives drills with
+            // the same name a fixed order, so no drill is shown on two pages or skipped.
+            var items = await drills
+                .Include(d => d.Team)
                 .OrderBy(d => d.Team.Name)
+                .ThenBy(d => d.TeamId)
                 .ThenBy(d => d.Name)
+                .ThenBy(d => d.Id)
+                .Skip((page - 1) * PageSize)
+                .Take(PageSize)
                 .ToListAsync();
+
+            return new PagedResult<Drill>(items, page, totalPages);
         }
 
         public async Task<IEnumerable<Team>> GetCoachedTeamsAsync(string userId)

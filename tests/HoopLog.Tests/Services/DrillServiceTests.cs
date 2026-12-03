@@ -3,6 +3,7 @@ namespace HoopLog.Tests.Services
     using HoopLog.Data.Models;
     using HoopLog.Data.Models.Enums;
     using HoopLog.Services;
+    using HoopLog.Services.Models;
     using HoopLog.Tests.Infrastructure;
     using Microsoft.EntityFrameworkCore;
 
@@ -86,11 +87,159 @@ namespace HoopLog.Tests.Services
             await _database.AddDrillAsync(alpha, "Old drill", isArchived: true);
             await _database.AddDrillAsync(charlie, "Players only");
 
-            var drills = await CallAsync(s => s.GetManagedDrillsAsync(me.Id));
+            var drills = await GetManagedAsync(me);
 
             Assert.Equal(
                 new[] { "Alpha / Defense", "Alpha / Shooting", "Bravo / Ball handling" },
-                drills.Select(d => $"{d.Team.Name} / {d.Name}"));
+                drills.Items.Select(d => $"{d.Team.Name} / {d.Name}"));
+            Assert.Equal(1, drills.Page);
+            Assert.Equal(1, drills.TotalPages);
+        }
+
+        [Fact]
+        public async Task GetManagedDrillsAsync_TwoTeamsWithTheSameName_KeepsEachTeamsDrillsTogether()
+        {
+            var me = await _database.AddUserAsync();
+            var first = await AddCoachedTeamAsync(me, "Lions");
+            var second = await AddCoachedTeamAsync(me, "Lions");
+            await _database.AddDrillAsync(first, "B drill");
+            await _database.AddDrillAsync(first, "D drill");
+            await _database.AddDrillAsync(second, "A drill");
+            await _database.AddDrillAsync(second, "C drill");
+
+            var drills = await GetManagedAsync(me);
+
+            Assert.Equal(
+                new[] { $"{first.Id} B drill", $"{first.Id} D drill", $"{second.Id} A drill", $"{second.Id} C drill" },
+                drills.Items.Select(d => $"{d.TeamId} {d.Name}"));
+        }
+
+        [Theory]
+        [InlineData("free")]
+        [InlineData("FREE")]
+        [InlineData("  Free  ")]
+        public async Task GetManagedDrillsAsync_Search_MatchesPartOfNameOrDescriptionIgnoringCase(string search)
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            await _database.AddDrillAsync(team, "Free throws", description: "Shots from the line.");
+            await _database.AddDrillAsync(team, "Sprints", description: "Run until you are breathing freely.");
+            await _database.AddDrillAsync(team, "Defense", description: "Slide your feet.");
+
+            var drills = await GetManagedAsync(me, search);
+
+            Assert.Equal(new[] { "Free throws", "Sprints" }, drills.Items.Select(d => d.Name));
+        }
+
+        [Fact]
+        public async Task GetManagedDrillsAsync_Search_StillOnlyReturnsActiveDrillsOfTeamsICoach()
+        {
+            var me = await _database.AddUserAsync();
+            var mine = await AddCoachedTeamAsync(me, "Mine");
+            var played = await AddTeamAsPlayerAsync(me, "Played");
+            var other = await AddCoachedTeamAsync(await _database.AddUserAsync("Stranger"), "Other");
+            await _database.AddDrillAsync(mine, "Free throws");
+            await _database.AddDrillAsync(mine, "Free throws (old)", isArchived: true);
+            await _database.AddDrillAsync(played, "Free throws for players");
+            await _database.AddDrillAsync(other, "Free throws elsewhere");
+
+            var drills = await GetManagedAsync(me, "free");
+
+            Assert.Equal(new[] { "Mine / Free throws" }, drills.Items.Select(d => $"{d.Team.Name} / {d.Name}"));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        public async Task GetManagedDrillsAsync_EmptySearch_ReturnsAllMyDrills(string? search)
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            await _database.AddDrillAsync(team, "Defense");
+            await _database.AddDrillAsync(team, "Shooting");
+
+            var drills = await GetManagedAsync(me, search);
+
+            Assert.Equal(new[] { "Defense", "Shooting" }, drills.Items.Select(d => d.Name));
+        }
+
+        [Fact]
+        public async Task GetManagedDrillsAsync_NothingMatches_ReturnsOneEmptyPage()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            await _database.AddDrillAsync(team, "Defense");
+
+            var drills = await GetManagedAsync(me, "zone press");
+
+            Assert.Empty(drills.Items);
+            Assert.Equal(1, drills.Page);
+            Assert.Equal(1, drills.TotalPages);
+        }
+
+        [Fact]
+        public async Task GetManagedDrillsAsync_SplitsDrillsIntoPagesOfTen()
+        {
+            var me = await _database.AddUserAsync();
+            await AddNumberedDrillsAsync(await AddCoachedTeamAsync(me), "Drill", 12);
+
+            var first = await GetManagedAsync(me, page: 1);
+            var second = await GetManagedAsync(me, page: 2);
+
+            Assert.Equal(Enumerable.Range(1, 10).Select(i => $"Drill {i:00}"), first.Items.Select(d => d.Name));
+            Assert.Equal(new[] { "Drill 11", "Drill 12" }, second.Items.Select(d => d.Name));
+            Assert.Equal(2, first.TotalPages);
+            Assert.Equal(2, second.TotalPages);
+            Assert.Equal(2, second.Page);
+        }
+
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(-1, 1)]
+        [InlineData(2, 2)]
+        [InlineData(99, 2)]
+        public async Task GetManagedDrillsAsync_PageOutsideTheRange_IsMovedToTheNearestPage(int requested, int expected)
+        {
+            var me = await _database.AddUserAsync();
+            await AddNumberedDrillsAsync(await AddCoachedTeamAsync(me), "Drill", 12);
+
+            var drills = await GetManagedAsync(me, page: requested);
+
+            Assert.Equal(expected, drills.Page);
+            Assert.Equal(expected == 1 ? "Drill 01" : "Drill 11", drills.Items[0].Name);
+        }
+
+        [Fact]
+        public async Task GetManagedDrillsAsync_Search_CountsPagesFromTheMatchingDrillsOnly()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            await AddNumberedDrillsAsync(team, "Shot", 12);
+            await AddNumberedDrillsAsync(team, "Run", 3);
+
+            var drills = await GetManagedAsync(me, "run", page: 2);
+
+            Assert.Equal(new[] { "Run 01", "Run 02", "Run 03" }, drills.Items.Select(d => d.Name));
+            Assert.Equal(1, drills.Page);
+            Assert.Equal(1, drills.TotalPages);
+        }
+
+        [Fact]
+        public async Task GetManagedDrillsAsync_ManyDrillsWithTheSameName_ShowsEachOnExactlyOnePage()
+        {
+            var me = await _database.AddUserAsync();
+            var team = await AddCoachedTeamAsync(me);
+            var ids = new List<int>();
+            for (var i = 0; i < 11; i++)
+            {
+                ids.Add((await _database.AddDrillAsync(team, "Free throws")).Id);
+            }
+
+            var first = await GetManagedAsync(me, page: 1);
+            var second = await GetManagedAsync(me, page: 2);
+
+            Assert.Equal(ids, first.Items.Concat(second.Items).Select(d => d.Id));
         }
 
         // GetCoachedTeamsAsync
@@ -347,6 +496,18 @@ namespace HoopLog.Tests.Services
         {
             await using var db = _database.CreateContext();
             return await call(new DrillService(db));
+        }
+
+        private Task<PagedResult<Drill>> GetManagedAsync(User coach, string? search = null, int page = 1) =>
+            CallAsync(s => s.GetManagedDrillsAsync(coach.Id, new DrillQueryModel { Search = search, Page = page }));
+
+        // Adds drills named "<prefix> 01", "<prefix> 02", ... so their order by name is easy to check.
+        private async Task AddNumberedDrillsAsync(Team team, string prefix, int count)
+        {
+            for (var i = 1; i <= count; i++)
+            {
+                await _database.AddDrillAsync(team, $"{prefix} {i:00}");
+            }
         }
 
         // A team where the given user is the coach.

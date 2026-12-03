@@ -71,6 +71,19 @@
 </div>
 
 <h2 class="h4">Your Team Drills</h2>
+
+<form asp-action="Index" method="get" class="row g-3 align-items-end mb-3">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-md-6">
+        <label asp-for="Query.Search" class="form-label">Search name or description</label>
+        <input name="Search" id="Query_Search" value="@Model.Query.Search" maxlength="100" class="form-control" />
+    </div>
+    <div class="col-md-4 d-flex gap-2 mb-3">
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+    </div>
+</form>
+
 @if (Model.TeamGroups.Any())
 {
     @foreach (var group in Model.TeamGroups)
@@ -104,6 +117,12 @@
             </tbody>
         </table>
     }
+
+    <partial name="_Pagination" model="new PaginationViewModel(Model.Page, Model.TotalPages)" />
+}
+else if (Model.Query.HasSearch)
+{
+    <p class="text-muted">No drills match your search.</p>
 }
 else
 {

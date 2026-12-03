@@ -111,13 +111,14 @@ namespace HoopLog.Tests.Infrastructure
             Team team,
             string name = "Test Drill",
             DrillMetricType metricType = DrillMetricType.MakesAttempts,
-            bool isArchived = false)
+            bool isArchived = false,
+            string description = "Drill created by a test.")
         {
             var drill = new Drill
             {
                 Name = name,
                 Category = Category.Shooting,
-                Description = "Drill created by a test.",
+                Description = description,
                 MetricType = metricType,
                 TeamId = team.Id,
                 IsArchived = isArchived

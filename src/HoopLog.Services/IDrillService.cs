@@ -2,6 +2,7 @@ namespace HoopLog.Services
 {
     using Data.Models;
     using Data.Models.Enums;
+    using HoopLog.Services.Models;
 
     public interface IDrillService
     {
@@ -9,7 +10,7 @@ namespace HoopLog.Services
 
         Task<Drill?> GetAvailableByIdAsync(int id, string userId);
 
-        Task<IEnumerable<Drill>> GetManagedDrillsAsync(string userId);
+        Task<PagedResult<Drill>> GetManagedDrillsAsync(string userId, DrillQueryModel query);
 
         Task<IEnumerable<Team>> GetCoachedTeamsAsync(string userId);
 

@@ -7,6 +7,7 @@ namespace HoopLog.Controllers
     using Microsoft.AspNetCore.Mvc;
     using Microsoft.AspNetCore.Mvc.Rendering;
     using Services;
+    using Services.Models;
     using ViewModels;
 
     [Authorize(Policy = "Coach")]
@@ -20,12 +21,19 @@ namespace HoopLog.Controllers
             _drillService = drillService;
         }
 
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(DrillQueryModel query)
         {
-            var drills = await _drillService.GetManagedDrillsAsync(UserId);
+            // A search that is too long is reported on the form and left out of the search.
+            var applied = ModelState.IsValid ? query : new DrillQueryModel { Page = query.Page };
+
+            var drills = await _drillService.GetManagedDrillsAsync(UserId, applied);
             return View(new DrillIndexViewModel
             {
-                TeamGroups = drills
+                Query = query,
+                Page = drills.Page,
+                TotalPages = drills.TotalPages,
+                // The page is already sorted by team, so each team's drills on it form one group.
+                TeamGroups = drills.Items
                     .GroupBy(d => d.TeamId)
                     .Select(group => new TeamDrillGroupViewModel
                     {
