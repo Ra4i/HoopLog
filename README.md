@@ -48,7 +48,7 @@ The code is split into three projects with one job each, plus a test project:
 
 ```
 Browser
-   │   HTTPS requests with the login cookie and antiforgery tokens
+   │   requests with the login cookie and antiforgery tokens
    ▼
 HoopLog.Web        controllers, Razor views, input and view models, the Coach policy, Program.cs
    │   calls service interfaces (ITeamService, IDrillService, ...)
@@ -158,7 +158,7 @@ The services then check what attributes cannot: the user owns the session, the d
 
 ## Security measures
 
-- **Login required by default.** A global `AuthorizeFilter` protects every action. Only Register, Login, Access denied, the home page and the error pages allow anonymous visitors.
+- **Login required by default.** A global `AuthorizeFilter` protects every action. Only Register, Login, Access denied and the error pages allow anonymous visitors; every other page, including the home page, sends them to the login page.
 - **Owner-scoped queries.** Sessions and results are always loaded with the owner's ID in the query; team data is loaded through the user's membership. A record that is missing or belongs to someone else returns 404.
 - **Authorization policies.** The Drills pages need the `Coach` policy, and the Administration area needs the `Administrator` role.
 - **CSRF protection.** All 15 POST actions have `[ValidateAntiForgeryToken]`, and every form sends the token.
