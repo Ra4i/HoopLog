@@ -1,12 +1,12 @@
 ﻿@model CreateDrillInputModel
 @using HoopLog.Data.Models.Enums
 @{
-    ViewData["Title"] = "Add Drill";
+    ViewData["Title"] = "Add drill";
 }
 
-<h1>Add Drill</h1>
+<h1 class="h3 mb-3">Add drill</h1>
 
-<form asp-action="Create" method="post">
+<form asp-action="Create" method="post" class="form-page">
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
     <div class="mb-3">
@@ -42,7 +42,7 @@
     </div>
 
     <button type="submit" class="btn btn-primary">Save</button>
-    <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
 </form>
 
 @section Scripts {

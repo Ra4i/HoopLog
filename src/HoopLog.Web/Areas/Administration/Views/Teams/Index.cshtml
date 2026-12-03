@@ -11,27 +11,29 @@
 
 @if (Model.Items.Any())
 {
-    <table class="table align-middle">
-        <thead>
-            <tr>
-                <th>Team</th>
-                <th>Created (UTC)</th>
-                <th class="text-end">Coaches</th>
-                <th class="text-end">Players</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var team in Model.Items)
-            {
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
                 <tr>
-                    <td>@team.Name</td>
-                    <td>@team.CreatedAt.ToString("dd-MM-yyyy")</td>
-                    <td class="text-end">@team.CoachCount</td>
-                    <td class="text-end">@team.PlayerCount</td>
+                    <th>Team</th>
+                    <th>Created (UTC)</th>
+                    <th class="text-end">Coaches</th>
+                    <th class="text-end">Players</th>
                 </tr>
-            }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach (var team in Model.Items)
+                {
+                    <tr>
+                        <td>@team.Name</td>
+                        <td>@team.CreatedAt.ToString("dd-MM-yyyy")</td>
+                        <td class="text-end">@team.CoachCount</td>
+                        <td class="text-end">@team.PlayerCount</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 
     <partial name="_Pagination" model="new PaginationViewModel(Model.Page, Model.TotalPages)" />
 }

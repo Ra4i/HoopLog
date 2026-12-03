@@ -1,10 +1,10 @@
 ﻿@model IEnumerable<HoopLog.Data.Models.TeamMembership>
 @{
-    ViewData["Title"] = "My Teams";
+    ViewData["Title"] = "My teams";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">My Teams</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">My teams</h1>
     <div>
         <a class="btn btn-primary" asp-action="Create">Create team</a>
         <a class="btn btn-outline-primary" asp-action="Join">Join with code</a>
@@ -13,31 +13,33 @@
 
 @if (!Model.Any())
 {
-    <p class="text-muted">You aren't in any teams yet. Create one as a coach, or join with a code from your coach.</p>
+    <p class="text-muted text-center py-4">You aren't in any teams yet. Create one as a coach, or join with a code from your coach.</p>
 }
 else
 {
-    <table class="table align-middle">
-        <thead>
-            <tr>
-                <th>Team</th>
-                <th>Your role</th>
-                <th>Joined (UTC)</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var m in Model)
-            {
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
                 <tr>
-                    <td>@m.Team.Name</td>
-                    <td><span class="badge @(m.Role == HoopLog.Data.Models.Enums.TeamRole.Coach ? "bg-warning text-dark" : "bg-secondary")">@m.Role</span></td>
-                    <td>@m.JoinedAt.ToString("dd-MM-yyyy")</td>
-                    <td class="text-end">
-                        <a class="btn btn-sm btn-outline-secondary" asp-action="Details" asp-route-id="@m.TeamId">Open</a>
-                    </td>
+                    <th>Team</th>
+                    <th>Your role</th>
+                    <th>Joined (UTC)</th>
+                    <th></th>
                 </tr>
-            }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach (var m in Model)
+                {
+                    <tr>
+                        <td>@m.Team.Name</td>
+                        <td><span class="badge @(m.Role == HoopLog.Data.Models.Enums.TeamRole.Coach ? "bg-warning text-dark" : "bg-secondary")">@m.Role</span></td>
+                        <td>@m.JoinedAt.ToString("dd-MM-yyyy")</td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-secondary" asp-action="Details" asp-route-id="@m.TeamId">Open</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 }

@@ -186,6 +186,30 @@ body {
   background-color: #fff;
 }
 
+/* Drop-downs look like the text boxes; the right padding stays Bootstrap's, to keep room for the arrow. */
+.form-select {
+  border: 2px solid #e0e0e0;
+  border-radius: 10px;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.form-select:focus {
+  border-color: var(--basketball-orange);
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem var(--basketball-orange);
+}
+
+/* An error summary without errors stays hidden, so it adds no empty space above a form.
+   With errors its class becomes validation-summary-errors and it shows as before. */
+.validation-summary-valid {
+  display: none;
+}
+
+/* Create and edit forms: one comfortable width instead of the full page width. */
+.form-page {
+  max-width: 600px;
+}
+
 /* Container & Cards */
 .container {
   max-width: 1200px;

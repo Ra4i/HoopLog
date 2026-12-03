@@ -7,7 +7,7 @@
     var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h3 mb-0">@Model.Name</h1>
     <div>
         @if (isCoach)
@@ -35,39 +35,41 @@
 }
 
 <h2 class="h5">Roster</h2>
-<table class="table align-middle">
-    <thead>
-        <tr>
-            <th>Member</th>
-            <th>Role</th>
-            <th>Joined (UTC)</th>
-            @if (isCoach)
-            {
-                <th></th>
-            }
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var m in Model.Members)
-        {
+<div class="table-responsive">
+    <table class="table align-middle">
+        <thead>
             <tr>
-                <td>@m.DisplayName@(m.UserId == currentUserId ? " (you)" : "")</td>
-                <td><span class="badge @(m.Role == TeamRole.Coach ? "bg-warning text-dark" : "bg-secondary")">@m.Role</span></td>
-                <td>@m.JoinedAt.ToString("dd-MM-yyyy")</td>
+                <th>Member</th>
+                <th>Role</th>
+                <th>Joined (UTC)</th>
                 @if (isCoach)
                 {
-                    <td class="text-end">
-                        @if (m.UserId != currentUserId)
-                        {
-                            <form asp-action="RemoveMember" asp-route-id="@Model.Id" method="post" class="d-inline"
-                                  onsubmit="return confirm('Remove this member from the team?');">
-                                <input type="hidden" name="userId" value="@m.UserId" />
-                                <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
-                            </form>
-                        }
-                    </td>
+                    <th></th>
                 }
             </tr>
-        }
-    </tbody>
-</table>
+        </thead>
+        <tbody>
+            @foreach (var m in Model.Members)
+            {
+                <tr>
+                    <td>@m.DisplayName@(m.UserId == currentUserId ? " (you)" : "")</td>
+                    <td><span class="badge @(m.Role == TeamRole.Coach ? "bg-warning text-dark" : "bg-secondary")">@m.Role</span></td>
+                    <td>@m.JoinedAt.ToString("dd-MM-yyyy")</td>
+                    @if (isCoach)
+                    {
+                        <td class="text-end">
+                            @if (m.UserId != currentUserId)
+                            {
+                                <form asp-action="RemoveMember" asp-route-id="@Model.Id" method="post" class="d-inline"
+                                      onsubmit="return confirm('Remove this member from the team?');">
+                                    <input type="hidden" name="userId" value="@m.UserId" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                </form>
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

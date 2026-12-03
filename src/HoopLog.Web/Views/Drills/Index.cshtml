@@ -4,73 +4,10 @@
     ViewData["Title"] = "Drills";
 }
 
-<style>
-    .page-header {
-        background: linear-gradient(135deg, #2D3561 0%, #1A1A2E 100%);
-        color: white;
-        padding: 2rem;
-        border-radius: 15px;
-        margin-bottom: 2rem;
-        box-shadow: 0 4px 12px rgba(45, 53, 97, 0.15);
-    }
-
-    .page-header h1 {
-        margin: 0;
-        font-size: 2.5rem;
-        font-weight: 800;
-    }
-
-    .page-header-icon {
-        font-size: 3rem;
-        margin-right: 1rem;
-    }
-
-    .page-title-container {
-        display: flex;
-        align-items: center;
-    }
-
-    .action-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 2rem;
-        flex-wrap: wrap;
-        gap: 1rem;
-    }
-
-    .no-drills {
-        text-align: center;
-        padding: 3rem;
-        color: #666;
-    }
-
-    .no-drills-icon {
-        font-size: 4rem;
-        margin-bottom: 1rem;
-        opacity: 0.5;
-    }
-</style>
-
-<div class="page-header">
-    <div class="page-title-container">
-        <span class="page-header-icon">⚡</span>
-        <div>
-            <h1>Basketball Drills</h1>
-            <p style="margin: 0.5rem 0 0 0; opacity: 0.9;">Master your skills with targeted drills</p>
-        </div>
-    </div>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Team drills</h1>
+    <a asp-action="Create" class="btn btn-primary">Add team drill</a>
 </div>
-
-<div class="action-header">
-    <div>
-        <a asp-controller="Drills" asp-action="Create" class="btn btn-primary">
-            <span style="margin-right: 0.5rem;">➕</span> Add Team Drill
-        </a>
-    </div>
-</div>
-
-<h2 class="h4">Your Team Drills</h2>
 
 <form asp-action="Index" method="get" class="row g-3 align-items-end mb-3">
     <div asp-validation-summary="All" class="text-danger"></div>
@@ -88,43 +25,45 @@
 {
     @foreach (var group in Model.TeamGroups)
     {
-        <h3 class="h5 mt-4">@group.Team.Name</h3>
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Name</th>
-                    <th>Category</th>
-                    <th>Description</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in group.Drills)
-                {
+        <h2 class="h5 mt-4">@group.Team.Name</h2>
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
                     <tr>
-                        <td><strong>@item.Name</strong></td>
-                        <td>@item.Category.GetDisplayName()</td>
-                        <td>@item.Description</td>
-                        <td class="text-nowrap">
-                            <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Edit</a>
-                            <form asp-action="Archive" asp-route-id="@item.Id" method="post" class="d-inline"
-                                  onsubmit="return confirm('Archive this drill? Existing results will remain visible.');">
-                                <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
-                            </form>
-                        </td>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Description</th>
+                        <th>Actions</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var item in group.Drills)
+                    {
+                        <tr>
+                            <td><strong>@item.Name</strong></td>
+                            <td>@item.Category.GetDisplayName()</td>
+                            <td>@item.Description</td>
+                            <td class="text-nowrap">
+                                <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Edit</a>
+                                <form asp-action="Archive" asp-route-id="@item.Id" method="post" class="d-inline"
+                                      onsubmit="return confirm('Archive this drill? Existing results will remain visible.');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     }
 
     <partial name="_Pagination" model="new PaginationViewModel(Model.Page, Model.TotalPages)" />
 }
 else if (Model.Query.HasSearch)
 {
-    <p class="text-muted">No drills match your search.</p>
+    <p class="text-muted text-center py-4">No drills match your search.</p>
 }
 else
 {
-    <p class="text-muted">No active drills have been created for your teams yet.</p>
+    <p class="text-muted text-center py-4">No active drills have been created for your teams yet.</p>
 }

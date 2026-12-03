@@ -1,14 +1,14 @@
 @model EditDrillResultInputModel
 @using HoopLog.Data.Models.Enums
 @{
-    ViewData["Title"] = "Edit Drill Result";
+    ViewData["Title"] = "Edit drill result";
     var metricType = (DrillMetricType)ViewData["MetricType"]!;
 }
 
-<h1>Edit Drill Result</h1>
+<h1 class="h3 mb-3">Edit drill result</h1>
 <p class="text-muted">Drill: @ViewData["DrillName"]</p>
 
-<form asp-action="EditDrillResult" asp-route-sessionId="@ViewData["SessionId"]" asp-route-id="@ViewData["DrillResultId"]" method="post">
+<form asp-action="EditDrillResult" asp-route-sessionId="@ViewData["SessionId"]" asp-route-id="@ViewData["DrillResultId"]" method="post" class="form-page">
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
     @if (metricType == DrillMetricType.MakesAttempts)
@@ -43,7 +43,7 @@
     </div>
 
     <button type="submit" class="btn btn-primary">Save</button>
-    <a asp-action="Details" asp-route-id="@ViewData["SessionId"]" class="btn btn-secondary">Cancel</a>
+    <a asp-action="Details" asp-route-id="@ViewData["SessionId"]" class="btn btn-outline-secondary">Cancel</a>
 </form>
 
 @section Scripts {

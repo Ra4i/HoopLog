@@ -1,11 +1,11 @@
 @model CreateTrainingSessionInputModel
 @{
-    ViewData["Title"] = "Edit Session";
+    ViewData["Title"] = "Edit session";
 }
 
-<h1>Edit Session</h1>
+<h1 class="h3 mb-3">Edit session</h1>
 
-<form asp-action="Edit" asp-route-id="@ViewData["SessionId"]" method="post">
+<form asp-action="Edit" asp-route-id="@ViewData["SessionId"]" method="post" class="form-page">
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
     <div class="mb-3">
@@ -32,7 +32,7 @@
     </div>
 
     <button type="submit" class="btn btn-primary">Save</button>
-    <a asp-action="Details" asp-route-id="@ViewData["SessionId"]" class="btn btn-secondary">Cancel</a>
+    <a asp-action="Details" asp-route-id="@ViewData["SessionId"]" class="btn btn-outline-secondary">Cancel</a>
 </form>
 
 @section Scripts {
