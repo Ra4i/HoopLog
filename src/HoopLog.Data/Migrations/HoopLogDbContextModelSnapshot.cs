@@ -17,7 +17,7 @@ namespace HoopLog.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.0")
+                .HasAnnotation("ProductVersion", "8.0.31")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -96,7 +96,16 @@ namespace HoopLog.Migrations
 
                     b.HasIndex("SessionId");
 
-                    b.ToTable("DrillResults");
+                    b.ToTable("DrillResults", t =>
+                        {
+                            t.HasCheckConstraint("CK_DrillResults_Attempts", "[Attempts] >= 0");
+
+                            t.HasCheckConstraint("CK_DrillResults_Makes", "[Makes] >= 0");
+
+                            t.HasCheckConstraint("CK_DrillResults_MakesNotAboveAttempts", "[Makes] <= [Attempts]");
+
+                            t.HasCheckConstraint("CK_DrillResults_Value", "[Value] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("HoopLog.Data.Models.Team", b =>
@@ -191,7 +200,10 @@ namespace HoopLog.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.ToTable("TrainingSessions");
+                    b.ToTable("TrainingSessions", t =>
+                        {
+                            t.HasCheckConstraint("CK_TrainingSessions_DurationMinutes", "[DurationMinutes] > 0");
+                        });
                 });
 
             modelBuilder.Entity("HoopLog.Data.Models.User", b =>

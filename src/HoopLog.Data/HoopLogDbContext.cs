@@ -94,6 +94,21 @@ namespace HoopLog.Data
                     .HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
             });
 
+            // Check constraints: the database itself refuses impossible numbers, even when the app's
+            // validation is skipped (a bug, a manual insert). A check passes when a value is NULL, so a
+            // result that records only makes and attempts, or only a value, is still accepted.
+            modelBuilder.Entity<TrainingSession>()
+                .ToTable(t => t.HasCheckConstraint("CK_TrainingSessions_DurationMinutes", "[DurationMinutes] > 0"));
+
+            modelBuilder.Entity<DrillResult>()
+                .ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_DrillResults_Makes", "[Makes] >= 0");
+                    t.HasCheckConstraint("CK_DrillResults_Attempts", "[Attempts] >= 0");
+                    t.HasCheckConstraint("CK_DrillResults_MakesNotAboveAttempts", "[Makes] <= [Attempts]");
+                    t.HasCheckConstraint("CK_DrillResults_Value", "[Value] >= 0");
+                });
+
             base.OnModelCreating(modelBuilder);
         }
 
