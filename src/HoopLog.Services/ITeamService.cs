@@ -9,7 +9,7 @@
         Task<JoinResult> JoinAsync(string code, string userId);
         Task<IEnumerable<TeamMembership>> GetMyMembershipsAsync(string userId);
         Task<TeamDetailsViewModel?> GetTeamAsync(int teamId, string userId);
-        Task<TeamProgressViewModel?> GetProgressAsync(int teamId, string coachId);
+        Task<TeamProgressViewModel?> GetProgressAsync(int teamId, string coachId, int page);
         Task<bool> IsCoachAsync(int teamId, string userId);
         Task<string?> RotateCodeAsync(int teamId, string userId);     
         Task<bool> RemoveMemberAsync(int teamId, string memberUserId, string requesterId);

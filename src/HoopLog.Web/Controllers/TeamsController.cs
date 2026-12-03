@@ -65,9 +65,9 @@
             return View(team);
         }
 
-        public async Task<IActionResult> Progress(int id)
+        public async Task<IActionResult> Progress(int id, int page = 1)
         {
-            var progress = await _teams.GetProgressAsync(id, UserId);
+            var progress = await _teams.GetProgressAsync(id, UserId, page);
             if (progress is null) return NotFound();
 
             return View(progress);

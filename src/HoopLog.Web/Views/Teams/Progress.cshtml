@@ -10,7 +10,7 @@
 
 <p class="text-muted">Results your current players logged for this team's drills.</p>
 
-@if (!Model.Results.Any())
+@if (!Model.Results.Items.Any())
 {
     <p class="text-muted">No results yet. Results appear here once players log this team's drills in their sessions.</p>
 }
@@ -26,7 +26,7 @@ else
             </tr>
         </thead>
         <tbody>
-            @foreach (var r in Model.Results)
+            @foreach (var r in Model.Results.Items)
             {
                 <tr>
                     <td>@r.PlayerName</td>
@@ -37,4 +37,6 @@ else
             }
         </tbody>
     </table>
+
+    <partial name="_Pagination" model="new PaginationViewModel(Model.Results.Page, Model.Results.TotalPages)" />
 }

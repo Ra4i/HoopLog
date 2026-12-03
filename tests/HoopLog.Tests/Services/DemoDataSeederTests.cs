@@ -133,17 +133,25 @@ namespace HoopLog.Tests.Services
         }
 
         [Fact]
-        public async Task SeedAsync_TheCoachSeesEveryResultOnTheProgressPage()
+        public async Task SeedAsync_TheCoachSeesEveryResultOnTheProgressPages()
         {
             await SeedAsync();
 
             await using var db = _database.CreateContext();
             var team = await db.Teams.SingleAsync();
             var coach = await db.Users.SingleAsync(u => u.Email == "coach@hooplog.local");
-            var progress = await new TeamService(db).GetProgressAsync(team.Id, coach.Id);
+            var teamService = new TeamService(db);
+            var firstPage = await teamService.GetProgressAsync(team.Id, coach.Id, 1);
 
-            Assert.NotNull(progress);
-            Assert.Equal(await db.DrillResults.CountAsync(), progress.Results.Count());
+            Assert.NotNull(firstPage);
+            var shown = firstPage.Results.Items.Count;
+            for (var page = 2; page <= firstPage.Results.TotalPages; page++)
+            {
+                var progress = await teamService.GetProgressAsync(team.Id, coach.Id, page);
+                shown += progress!.Results.Items.Count;
+            }
+
+            Assert.Equal(await db.DrillResults.CountAsync(), shown);
         }
 
         [Fact]

@@ -195,7 +195,7 @@ namespace HoopLog.Tests.Services
             await LogResultAsync(anna, Day, lionsDrill, makes: 1, attempts: 1);          // another team's drill
             await LogResultAsync(formerPlayer, Day, freeThrows, makes: 2, attempts: 10); // no longer a member
 
-            var progress = await CallAsync(s => s.GetProgressAsync(hawks.Id, coach.Id));
+            var progress = await CallAsync(s => s.GetProgressAsync(hawks.Id, coach.Id, 1));
 
             Assert.NotNull(progress);
             Assert.Equal(hawks.Id, progress.TeamId);
@@ -209,7 +209,95 @@ namespace HoopLog.Tests.Services
                     "Anna 2026-11-01 Free throws MakesAttempts 5/10 -",
                     "Bob 2026-11-03 Free throws MakesAttempts 3/10 -"
                 },
-                progress.Results.Select(Describe));
+                progress.Results.Items.Select(Describe));
+            Assert.Equal(1, progress.Results.Page);
+            Assert.Equal(1, progress.Results.TotalPages);
+        }
+
+        [Fact]
+        public async Task GetProgressAsync_SplitsResultsIntoPagesOfTenNewestFirst()
+        {
+            var (team, coach, player) = await AddTeamWithCoachAndPlayerAsync();
+            await LogDailyResultsAsync(player, await _database.AddDrillAsync(team), 12);
+
+            var first = await GetProgressPageAsync(team, coach, 1);
+            var second = await GetProgressPageAsync(team, coach, 2);
+
+            Assert.Equal(Enumerable.Range(2, 10).Reverse().Select(i => Day.AddDays(i)), first.Results.Items.Select(r => r.Date));
+            Assert.Equal(new[] { Day.AddDays(1), Day }, second.Results.Items.Select(r => r.Date));
+            Assert.Equal(2, first.Results.TotalPages);
+            Assert.Equal(2, second.Results.TotalPages);
+            Assert.Equal(2, second.Results.Page);
+            Assert.Equal("Hawks", second.TeamName);
+        }
+
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(-1, 1)]
+        [InlineData(2, 2)]
+        [InlineData(99, 2)]
+        public async Task GetProgressAsync_PageOutsideTheRange_IsMovedToTheNearestPage(int requested, int expected)
+        {
+            var (team, coach, player) = await AddTeamWithCoachAndPlayerAsync();
+            await LogDailyResultsAsync(player, await _database.AddDrillAsync(team), 12);
+
+            var progress = await GetProgressPageAsync(team, coach, requested);
+
+            Assert.Equal(expected, progress.Results.Page);
+            Assert.Equal(expected == 1 ? Day.AddDays(11) : Day.AddDays(1), progress.Results.Items[0].Date);
+        }
+
+        [Fact]
+        public async Task GetProgressAsync_NoResults_ReturnsOneEmptyPage()
+        {
+            var (team, coach, _) = await AddTeamWithCoachAndPlayerAsync();
+
+            var progress = await GetProgressPageAsync(team, coach, 1);
+
+            Assert.Equal("Hawks", progress.TeamName);
+            Assert.Empty(progress.Results.Items);
+            Assert.Equal(1, progress.Results.Page);
+            Assert.Equal(1, progress.Results.TotalPages);
+        }
+
+        [Fact]
+        public async Task GetProgressAsync_CountsPagesFromTheResultsTheCoachMaySeeOnly()
+        {
+            var (team, coach, player) = await AddTeamWithCoachAndPlayerAsync();
+            var drill = await _database.AddDrillAsync(team);
+            await LogDailyResultsAsync(player, drill, 10);
+            // Not shown on this team's page: the coach's own results, results of someone who is not
+            // a player of the team, and the player's results for another team's drill.
+            await LogDailyResultsAsync(coach, drill, 3);
+            await LogDailyResultsAsync(await _database.AddUserAsync("Not a member"), drill, 3);
+            var lions = await _database.AddTeamAsync("Lions");
+            await _database.AddMembershipAsync(lions, player, TeamRole.Player);
+            await LogDailyResultsAsync(player, await _database.AddDrillAsync(lions), 3);
+
+            var progress = await GetProgressPageAsync(team, coach, 2);
+
+            Assert.Equal(1, progress.Results.TotalPages);
+            Assert.Equal(1, progress.Results.Page);
+            Assert.Equal(10, progress.Results.Items.Count);
+        }
+
+        [Fact]
+        public async Task GetProgressAsync_ManyResultsOfTheSameDrillOnTheSameDay_ShowsEachOnExactlyOnePage()
+        {
+            var (team, coach, player) = await AddTeamWithCoachAndPlayerAsync();
+            var plank = await _database.AddDrillAsync(team, "Plank", DrillMetricType.Duration);
+            for (var seconds = 1; seconds <= 11; seconds++)
+            {
+                await LogResultAsync(player, Day, plank, makes: null, attempts: null, value: seconds);
+            }
+
+            var first = await GetProgressPageAsync(team, coach, 1);
+            var second = await GetProgressPageAsync(team, coach, 2);
+
+            // Same player, date and drill: shown in the order they were logged.
+            Assert.Equal(
+                Enumerable.Range(1, 11).Select(seconds => (int?)seconds),
+                first.Results.Items.Concat(second.Results.Items).Select(r => r.Value));
         }
 
         [Fact]
@@ -219,7 +307,7 @@ namespace HoopLog.Tests.Services
             var me = await _database.AddUserAsync();
             await _database.AddMembershipAsync(team, me, TeamRole.Player);
 
-            Assert.Null(await CallAsync(s => s.GetProgressAsync(team.Id, me.Id)));
+            Assert.Null(await CallAsync(s => s.GetProgressAsync(team.Id, me.Id, 1)));
         }
 
         [Fact]
@@ -230,7 +318,7 @@ namespace HoopLog.Tests.Services
             var myTeam = await _database.AddTeamAsync("Lions");
             await _database.AddMembershipAsync(myTeam, me, TeamRole.Coach);
 
-            Assert.Null(await CallAsync(s => s.GetProgressAsync(hawks.Id, me.Id)));
+            Assert.Null(await CallAsync(s => s.GetProgressAsync(hawks.Id, me.Id, 1)));
         }
 
         // IsCoachAsync
@@ -387,6 +475,33 @@ namespace HoopLog.Tests.Services
         {
             var session = await _database.AddSessionAsync(player, date);
             await _database.AddDrillResultAsync(session, drill, makes, attempts, value);
+        }
+
+        // A team "Hawks" with a coach and one player, "Anna".
+        private async Task<(Team Team, User Coach, User Player)> AddTeamWithCoachAndPlayerAsync()
+        {
+            var coach = await _database.AddUserAsync("Coach");
+            var player = await _database.AddUserAsync("Anna");
+            var team = await _database.AddTeamAsync("Hawks");
+            await _database.AddMembershipAsync(team, coach, TeamRole.Coach);
+            await _database.AddMembershipAsync(team, player, TeamRole.Player);
+            return (team, coach, player);
+        }
+
+        // The user logs one result for the drill on each of the given number of days, starting on Day.
+        private async Task LogDailyResultsAsync(User user, Drill drill, int days)
+        {
+            for (var i = 0; i < days; i++)
+            {
+                await LogResultAsync(user, Day.AddDays(i), drill, makes: 5, attempts: 10);
+            }
+        }
+
+        private async Task<TeamProgressViewModel> GetProgressPageAsync(Team team, User coach, int page)
+        {
+            var progress = await CallAsync(s => s.GetProgressAsync(team.Id, coach.Id, page));
+            Assert.NotNull(progress);
+            return progress;
         }
 
         private static string Describe(PlayerDrillResultViewModel r) =>

@@ -8,7 +8,9 @@ namespace HoopLog.Services.Models
 
         public string TeamName { get; set; } = null!;
 
-        public IEnumerable<PlayerDrillResultViewModel> Results { get; set; } = new List<PlayerDrillResultViewModel>();
+        // One page of results.
+        public PagedResult<PlayerDrillResultViewModel> Results { get; set; } =
+            new(Array.Empty<PlayerDrillResultViewModel>(), 1, 1);
     }
 
     // Deliberately limited to drill, date, metric values and display name:

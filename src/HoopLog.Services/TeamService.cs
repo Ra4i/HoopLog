@@ -14,6 +14,8 @@
         private const int CodeLength = 8;
         private const int MaxCodeAttempts = 3;
 
+        public const int PageSize = 10;
+
         private readonly HoopLogDbContext _db;
         public TeamService(HoopLogDbContext db) => _db = db;
 
@@ -109,7 +111,7 @@
             return team;
         }
 
-        public async Task<TeamProgressViewModel?> GetProgressAsync(int teamId, string coachId)
+        public async Task<TeamProgressViewModel?> GetProgressAsync(int teamId, string coachId, int page)
         {
             var teamName = await _db.Teams
                 .AsNoTracking()
@@ -119,15 +121,26 @@
                 .FirstOrDefaultAsync();
             if (teamName is null) return null;
 
-            var results = await _db.DrillResults
+            var results = _db.DrillResults
                 .AsNoTracking()
                 .Where(r => r.Drill.TeamId == teamId
                     && r.Drill.Team.Memberships.Any(m => m.UserId == coachId && m.Role == TeamRole.Coach)
                     && r.Drill.Team.Memberships.Any(m =>
-                        m.UserId == r.TrainingSession.OwnerId && m.Role == TeamRole.Player))
+                        m.UserId == r.TrainingSession.OwnerId && m.Role == TeamRole.Player));
+
+            var totalCount = await results.CountAsync();
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
+            page = Math.Clamp(page, 1, totalPages);
+
+            // The result id gives results of the same player, date and drill a fixed order,
+            // so no result is shown on two pages or skipped.
+            var items = await results
                 .OrderBy(r => r.TrainingSession.Owner.DisplayName)
                 .ThenByDescending(r => r.TrainingSession.Date)
                 .ThenBy(r => r.Drill.Name)
+                .ThenBy(r => r.Id)
+                .Skip((page - 1) * PageSize)
+                .Take(PageSize)
                 .Select(r => new PlayerDrillResultViewModel
                 {
                     PlayerName = r.TrainingSession.Owner.DisplayName,
@@ -140,7 +153,12 @@
                 })
                 .ToListAsync();
 
-            return new TeamProgressViewModel { TeamId = teamId, TeamName = teamName, Results = results };
+            return new TeamProgressViewModel
+            {
+                TeamId = teamId,
+                TeamName = teamName,
+                Results = new PagedResult<PlayerDrillResultViewModel>(items, page, totalPages)
+            };
         }
 
         public async Task<bool> IsCoachAsync(int teamId, string userId) =>
